@@ -86,6 +86,13 @@ def fix_page(html, lang, path):
     html = re.sub(r'<link rel="stylesheet" crossorigin="" href="/assets/app-[^"]+\.css">', '<link rel="stylesheet" href="/assets/app.css"><style>@media(max-width:419px){header a.group>.leading-none{display:none}}</style>', html)
     # structured data: the old site shipped a placeholder phone
     html = html.replace('+37360000000', PHONE).replace('wa.me/37360000000', 'wa.me/' + PHONE[1:])
+    # address: the real workshop (matches the Google Business Profile)
+    html = html.replace('"streetAddress": "str. Industrială, 25"', '"streetAddress": "str. Tineretii, 23A", "postalCode": "MD-2055"')
+    html = html.replace('"addressLocality": "Chișinău"', '"addressLocality": "Vatra, Chișinău"')
+    html = re.sub(r',\s*"geo": \{[^}]*\}', '', html)
+    html = html.replace('Chișinău+Industrială+25', 'LAND-MASTER+Tineretii+23A+Vatra+Chișinău')
+    html = html.replace('Moldova, Chișinău, str. Industrială, 25', 'Moldova, Chișinău (Vatra), str. Tineretii, 23A')
+    html = html.replace('Молдова, Кишинёв, ул. Индустриальная, 25', 'Молдова, Кишинёв (Ватра), ул. Тинеретий, 23A')
     # images: WebP + srcset; hero stays eager, the rest lazy
     seen = {'high': False}
     def img(m):
