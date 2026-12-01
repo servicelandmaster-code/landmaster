@@ -68,6 +68,20 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
   }
 
+
+  // Analytics: clicks on phone / messengers / Instagram
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (!a || !window.gtag) return;
+    var h = a.getAttribute('href'), ev = null;
+    if (/^tel:/.test(h)) ev = 'click_call';
+    else if (/wa\.me/.test(h)) ev = 'click_whatsapp';
+    else if (/t\.me\//.test(h)) ev = 'click_telegram';
+    else if (/^viber:/.test(h)) ev = 'click_viber';
+    else if (/instagram\.com/.test(h)) ev = 'click_instagram';
+    if (ev) window.gtag('event', ev, { link_url: h, page_path: location.pathname });
+  });
+
   // Lead forms: send to Netlify in the background, show a message instead of leaving the page
   document.querySelectorAll('form[data-lead-form]').forEach(function (form) {
     var msg = document.createElement('p');

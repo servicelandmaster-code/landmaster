@@ -113,13 +113,17 @@ def add_social(html, lang):
     html = html.replace('</head>', SOC_CSS + '</head>', 1)
     return html
 
+# Google tag (Google Analytics 4) for landmaster.md
+GTAG = ('<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KNK3MQ4V"></script>'
+        "<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());</script>")
+
 def fix_page(html, lang, path):
     url = SITE + '/' + LANGS[lang] + path
     other = 'ro' if lang == 'ru' else 'ru'
     other_url = '/' + LANGS[other] + path
     # head: charset first, drop the React bundle, hydration data and image preloads
     html = re.sub(r'<meta charset="[^"]*">', '', html)
-    html = re.sub(r'<head>(?=<)', '<head><meta charset="utf-8">', html, count=1)
+    html = re.sub(r'<head>(?=<)', '<head><meta charset="utf-8">' + GTAG, html, count=1)
     html = re.sub(r'<script type="module"[^>]*></script>', '', html)
     html = re.sub(r'<link rel="modulepreload"[^>]*>', '', html)
     html = re.sub(r'<script>window\.__(?:staticRouterHydrationData|VITE_REACT_SSG_HASH__)[^<]*</script>', '', html)
