@@ -74,7 +74,7 @@ T = {
 
 ICONS = json.load(open(Path(__file__).with_name('brand-icons.json')))
 SOCIAL = [('whatsapp', 'WhatsApp', 'https://wa.me/37360255173', '#25D366'),
-          ('telegram', 'Telegram', 'https://t.me/landmaster_md', '#229ED9'),
+          ('telegram', 'Telegram', 'https://t.me/Akervan', '#229ED9'),
           ('instagram', 'Instagram', 'https://www.instagram.com/landmaster.md/', 'radial-gradient(circle at 30% 107%,#fdf497 0%,#fd5949 45%,#d6249f 60%,#285AEB 90%)'),
           ('viber', 'Viber', 'viber://chat?number=%2B37360255173', '#7360F2')]
 SOC_CSS = ('<style>.lm-soc{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.lm-soc-l{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:hsl(var(--muted-foreground));margin-right:4px}'
@@ -93,7 +93,7 @@ def add_social(html, lang):
     html = re.sub(r'<div class="md:col-span-12 mb-10 md:mb-12 flex items-center gap-3">(<img[^>]*>)(<div class="leading-none">.*?</div></div>)</div>',
                   lambda m: f'<div class="md:col-span-12 mb-10 md:mb-12" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px"><div class="flex items-center gap-3">{m.group(1)}{m.group(2)}</div>{row}</div>',
                   html, count=1, flags=re.S)
-    tg = ('<a href="https://t.me/landmaster_md" target="_blank" rel="noopener noreferrer" aria-label="Telegram" class="inline-flex items-center justify-center h-12 w-12 rounded-full shrink-0" style="background:#229ED9;color:#fff">' + icon('telegram', 24) + '</a>')
+    tg = ('<a href="https://t.me/Akervan" target="_blank" rel="noopener noreferrer" aria-label="Telegram" class="inline-flex items-center justify-center h-12 w-12 rounded-full shrink-0" style="background:#229ED9;color:#fff">' + icon('telegram', 24) + '</a>')
     html = re.sub(r'(<div class="flex items-center gap-2 justify-center md:justify-end"><a href="https://wa\.me/[^"]*"[^>]*>.*?</a>)', lambda m: m.group(1) + tg, html, count=1, flags=re.S)
     # each phone number: small WhatsApp + Telegram buttons next to it
     def msg_btns(num, size=32):
@@ -134,6 +134,8 @@ def fix_page(html, lang, path):
     html = html.replace('Chișinău+Industrială+25', 'LAND-MASTER+Tineretii+23A+Vatra+Chișinău')
     html = html.replace('Moldova, Chișinău, str. Industrială, 25', 'Moldova, Chișinău (Vatra), str. Tineretii, 23A')
     html = html.replace('Молдова, Кишинёв, ул. Индустриальная, 25', 'Молдова, Кишинёв (Ватра), ул. Тинеретий, 23A')
+    # the old @landmaster_md Telegram does not exist: use @Akervan everywhere
+    html = html.replace('https://t.me/landmaster_md', 'https://t.me/Akervan').replace('@landmaster_md', '@Akervan')
     # social icons: footer row + Telegram in the floating buttons
     html = add_social(html, lang)
     # images: WebP + srcset; hero stays eager, the rest lazy
