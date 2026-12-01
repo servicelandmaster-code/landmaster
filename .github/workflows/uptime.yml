@@ -1,0 +1,45 @@
+# Checks landmaster.md every 30 minutes. If the site is down, opens an issue
+# (GitHub e-mails the repository owner); closes it when the site is back.
+name: Uptime check
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+permissions:
+  issues: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check pages
+        id: check
+        run: |
+          fail=""
+          for url in https://landmaster.md/ https://landmaster.md/ro/ https://landmaster.md/horeca/; do
+            ok=""
+            for try in 1 2 3; do
+              body=$(curl -sS -L --max-time 20 -w '\n%{http_code}' "$url" || true)
+              code=$(echo "$body" | tail -n1)
+              if [ "$code" = "200" ] && echo "$body" | grep -q 'LAND-MASTER' && echo "$body" | grep -q 'data-lead-form'; then ok=1; break; fi
+              sleep 20
+            done
+            [ -z "$ok" ] && fail="$fail $url (HTTP $code)"
+          done
+          echo "fail=$fail" >> "$GITHUB_OUTPUT"
+      - name: Open or close the alert issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAIL: ${{ steps.check.outputs.fail }}
+        run: |
+          open=$(gh issue list -R "$GITHUB_REPOSITORY" --label site-down --state open --json number -q '.[0].number')
+          if [ -n "$FAIL" ]; then
+            if [ -z "$open" ]; then
+              gh label create site-down -R "$GITHUB_REPOSITORY" --color B60205 --force >/dev/null
+              gh issue create -R "$GITHUB_REPOSITORY" --label site-down \
+                --title "⚠️ Сайт landmaster.md не отвечает" \
+                --body "Проверка $(date -u '+%Y-%m-%d %H:%M UTC') не прошла:$FAIL. Проверьте сайт и статус Netlify (https://www.netlifystatus.com)."
+            fi
+            exit 1
+          elif [ -n "$open" ]; then
+            gh issue close "$open" -R "$GITHUB_REPOSITORY" --comment "✅ Сайт снова работает ($(date -u '+%Y-%m-%d %H:%M UTC'))."
+          fi

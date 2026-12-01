@@ -256,6 +256,36 @@ nf_ru = '<h1 class="font-display text-4xl md:text-6xl mb-6">Страница н�
 nf_ro = '<h1 class="font-display text-4xl md:text-6xl mb-6">Pagina nu a fost găsită</h1><p class="text-lg text-muted-foreground max-w-xl mb-10">Adresa s-a schimbat probabil. Alegeți o secțiune sau reveniți la pagina principală.</p><a class="inline-flex items-center rounded-full bg-primary text-primary-foreground px-6 py-3 font-semibold" href="/ro/">Pagina principală →</a>'
 (ROOT / 'ro' / '404.html').write_text(shell('ro', 'Pagina nu a fost găsită — LAND-MASTER', nf_ro), encoding='utf-8')
 
+# ---------- landing page for clients in Romania (RO only) ----------
+def landing(lang, slug, title, desc, body_file):
+    page = shell(lang, title, open(ROOT / 'tools' / 'pages' / body_file, encoding='utf-8').read(), noindex=False)
+    page = page.replace('<main class="container mx-auto px-5 md:px-8 py-24 md:py-32 min-h-[60vh]">', '<main>', 1)
+    url = f'{SITE}/{LANGS[lang]}{slug}/'
+    for attr, val in [('name="description"', desc), ('property="og:description"', desc), ('name="twitter:description"', desc),
+                      ('property="og:title"', title), ('name="twitter:title"', title), ('property="og:url"', url)]:
+        page = re.sub(r'<meta[^>]*' + re.escape(attr) + r'[^>]*>', f'<meta {attr} content="{val}">', page)
+    page = re.sub(r'<script type="application/ld\+json">(?:(?!</script>).)*privacy(?:(?!</script>).)*</script>', '', page, flags=re.S)
+    page = page.replace('</title>', f'</title><link rel="canonical" href="{url}">', 1)
+    # the language switch has no RU counterpart: send RU to the RU home page
+    page = re.sub(r'href="/privacy/" hreflang="ru"', 'href="/" hreflang="ru"', page)
+    out = ROOT / LANGS[lang] / slug / 'index.html'
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(page, encoding='utf-8')
+    sitemap.append((LANGS[lang] + slug + '/', slug))
+
+landing('ro', 'mobilier-horeca-romania',
+        'Mobilier HoReCa la comandă pentru România · LAND-MASTER',
+        'Producem, livrăm și instalăm mobilier pentru restaurante, hoteluri, birouri și magazine din România. Atelier propriu în Chișinău, din 2012, 350+ obiecte.',
+        'ro_romania.html')
+
+# internal link from every RO page footer
+for f in (ROOT / 'ro').rglob('index.html'):
+    h = f.read_text(encoding='utf-8')
+    if '/ro/mobilier-horeca-romania/">' not in h.split('<footer', 1)[-1]:
+        h = re.sub(r'(<li><a class="text-sm text-muted-foreground hover:text-primary transition-colors" href="/ro/projects/">[^<]*</a></li>)',
+                   r'\1<li><a class="text-sm text-muted-foreground hover:text-primary transition-colors" href="/ro/mobilier-horeca-romania/">Mobilier pentru România</a></li>', h)
+        f.write_text(h, encoding='utf-8')
+
 # ---------- sitemap, robots ----------
 today = '2026-12-01'
 urls = []
