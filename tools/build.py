@@ -162,6 +162,26 @@ def fix_page(html, lang, path):
             tag = tag.replace('<img ', '<img loading="lazy" decoding="async" ', 1)
         return tag
     html = re.sub(r'<img [^>]*src="(/assets/[^"]+)"[^>]*>', img, html)
+    # descriptive alt text for content photos (decorative aria-hidden ones stay empty)
+    ALTS = {'ru': {'hero-restaurant': 'Интерьер ресторана с мебелью LAND-MASTER',
+                   'portfolio-restaurant': 'Мебель для ресторана в центре Кишинёва — LAND-MASTER',
+                   'portfolio-hotel': 'Мебель для бутик-отеля — LAND-MASTER',
+                   'portfolio-office': 'Мебель для open-space офиса — LAND-MASTER'},
+            'ro': {'hero-restaurant': 'Interior de restaurant cu mobilier LAND-MASTER',
+                   'portfolio-restaurant': 'Mobilier pentru restaurant în centrul Chișinăului — LAND-MASTER',
+                   'portfolio-hotel': 'Mobilier pentru hotel boutique — LAND-MASTER',
+                   'portfolio-office': 'Mobilier pentru birou open-space — LAND-MASTER'}}[lang]
+    def set_alt(m):
+        tag = m.group(0)
+        if 'aria-hidden' in tag:
+            return tag
+        for key, text in ALTS.items():
+            if f'/assets/img/{key}-' in tag:
+                return re.sub(r'alt="[^"]*"', f'alt="{text}"', tag, count=1)
+        return tag
+    html = re.sub(r'<img [^>]*>', set_alt, html)
+    # profiles Google should link to this business
+    html = html.replace('"https://t.me/Akervan"\n          ],', '"https://t.me/Akervan",\n            "https://www.instagram.com/landmaster.md/",\n            "https://g.page/r/CXLk8r0YGBXrEBM"\n          ],', 1)
     first = re.search(r'<img [^>]*fetchpriority="high"[^>]*>', html)
     if first:
         ss = re.search(r'srcset="([^"]+)"', first.group(0))
