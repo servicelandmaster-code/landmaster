@@ -100,7 +100,7 @@ def add_social(html, lang):
         d = num.lstrip('+')
         b = lambda k, name, href, bg: (f'<a href="{href}" target="_blank" rel="noopener" aria-label="{name} {num}" title="{name}" '
              f'style="width:{size}px;height:{size}px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none;color:#fff;background:{bg}">{icon(k, size*0.55)}</a>')
-        return b('whatsapp', 'WhatsApp', f'https://wa.me/{d}', '#25D366') + b('telegram', 'Telegram', f'https://t.me/+{d}', '#229ED9')
+        return b('whatsapp', 'WhatsApp', f'https://wa.me/{d}', '#25D366') + b('telegram', 'Telegram', 'https://t.me/Akervan', '#229ED9')
     html = re.sub(r'<li><a href="tel:(\+\d+)"([^>]*)>(.*?)</a></li>',
                   lambda m: f'<li style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><a href="tel:{m.group(1)}"{m.group(2)}>{m.group(3)}</a><span style="display:inline-flex;gap:6px">{msg_btns(m.group(1), 26)}</span></li>',
                   html, flags=re.S)
