@@ -95,6 +95,21 @@ def add_social(html, lang):
                   html, count=1, flags=re.S)
     tg = ('<a href="https://t.me/landmaster_md" target="_blank" rel="noopener noreferrer" aria-label="Telegram" class="inline-flex items-center justify-center h-12 w-12 rounded-full shrink-0" style="background:#229ED9;color:#fff">' + icon('telegram', 24) + '</a>')
     html = re.sub(r'(<div class="flex items-center gap-2 justify-center md:justify-end"><a href="https://wa\.me/[^"]*"[^>]*>.*?</a>)', lambda m: m.group(1) + tg, html, count=1, flags=re.S)
+    # each phone number: small WhatsApp + Telegram buttons next to it
+    def msg_btns(num, size=32):
+        d = num.lstrip('+')
+        b = lambda k, name, href, bg: (f'<a href="{href}" target="_blank" rel="noopener" aria-label="{name} {num}" title="{name}" '
+             f'style="width:{size}px;height:{size}px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none;color:#fff;background:{bg}">{icon(k, size*0.55)}</a>')
+        return b('whatsapp', 'WhatsApp', f'https://wa.me/{d}', '#25D366') + b('telegram', 'Telegram', f'https://t.me/+{d}', '#229ED9')
+    html = re.sub(r'<li><a href="tel:(\+\d+)"([^>]*)>(.*?)</a></li>',
+                  lambda m: f'<li style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><a href="tel:{m.group(1)}"{m.group(2)}>{m.group(3)}</a><span style="display:inline-flex;gap:6px">{msg_btns(m.group(1), 26)}</span></li>',
+                  html, flags=re.S)
+    def card(m):
+        num, cls, inner = m.group(1), m.group(2), m.group(3)
+        inner = re.sub(r'<div class="font-medium break-all">(.*?)</div>',
+                       lambda x: f'<a href="tel:{num}" class="font-medium break-all hover:text-primary">{x.group(1)}</a><div style="display:flex;gap:8px;margin-top:10px">{msg_btns(num)}</div>', inner, count=1)
+        return f'<div class="{cls}">{inner}</div>'
+    html = re.sub(r'<a href="tel:(\+\d+)" class="(group rounded-2xl[^"]*)">(.*?)</a>', card, html, flags=re.S)
     html = html.replace('</head>', SOC_CSS + '</head>', 1)
     return html
 
