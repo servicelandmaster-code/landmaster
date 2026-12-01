@@ -1,0 +1,190 @@
+"""Builds the static LAND-MASTER site from the pre-rendered pages captured from the old site.
+
+Input:  tools/source/pages/*.html (the old site's server-rendered HTML), tools/source/assets/* (images),
+        tools/source/app.css (its compiled stylesheet).
+Output: the repository root (index.html, ro/, horeca/, ..., assets/, robots.txt, sitemap.xml, 404.html).
+
+What changes compared with the old site:
+- the 843 KB React bundle is removed (the HTML is already complete); a small site.js handles the mobile
+  menu and the lead forms;
+- forms post to Netlify Forms (with a thank-you message), no server needed;
+- RU/RO switch is plain links; only the hero image is preloaded; images are WebP with srcset;
+- JSON-LD phone fixed (the old one was a +37360000000 placeholder);
+- charset first in <head>; real 404 page; robots.txt lets search and AI-search bots in.
+Run:  python3 tools/build.py
+"""
+import json, re, shutil
+from pathlib import Path
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / 'tools' / 'source'
+SITE = 'https://landmaster.md'
+PHONE = '+37360255173'
+PAGES = {  # source file -> output path
+    'home': '', 'horeca': 'horeca/', 'hospitality': 'hospitality/', 'office': 'office/',
+    'retail': 'retail/', 'kitchens': 'kitchens/', 'projects': 'projects/', 'privacy': 'privacy/',
+}
+LANGS = {'ru': '', 'ro': 'ro/'}
+
+# ---------- images: WebP in several widths ----------
+IMG_OUT = ROOT / 'assets' / 'img'
+IMG_OUT.mkdir(parents=True, exist_ok=True)
+WIDTHS = [640, 960, 1280, 1920]
+images = {}  # old /assets/name.jpg -> dict(srcset, src, w, h)
+for f in sorted((SRC / 'assets').glob('*')):
+    if f.suffix.lower() not in ('.jpg', '.jpeg', '.png') or f.name.startswith(('favicon', 'apple-touch', 'og')):
+        continue
+    stem = re.sub(r'-[A-Za-z0-9_-]{8}$', '', f.stem)  # drop the old build hash
+    im = Image.open(f)
+    if 'logo' in stem:
+        im = im.convert('RGBA'); im.thumbnail((128, 128))
+        im.save(IMG_OUT / f'{stem}.webp', 'WEBP', quality=90)
+        im.save(IMG_OUT / f'{stem}.png', optimize=True)
+        images['/assets/' + f.name] = {'src': f'/assets/img/{stem}.webp', 'srcset': '', 'w': im.width, 'h': im.height}
+        continue
+    im = im.convert('RGB')
+    made = []
+    for w in WIDTHS:
+        if w > im.width and made:
+            break
+        ww = min(w, im.width); hh = round(im.height * ww / im.width)
+        im.resize((ww, hh), Image.LANCZOS).save(IMG_OUT / f'{stem}-{ww}.webp', 'WEBP', quality=78, method=6)
+        made.append(ww)
+    images['/assets/' + f.name] = {
+        'src': f'/assets/img/{stem}-{made[-1]}.webp',
+        'srcset': ', '.join(f'/assets/img/{stem}-{w}.webp {w}w' for w in made),
+        'w': im.width, 'h': im.height}
+
+shutil.copy(SRC / 'app.css', ROOT / 'assets' / 'app.css')
+for f in ['favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png', 'favicon-96x96.png', 'apple-touch-icon.png']:
+    if (SRC / 'assets' / f).exists():
+        shutil.copy(SRC / 'assets' / f, ROOT / f)
+if (SRC / 'assets' / 'og.jpg').exists():
+    shutil.copy(SRC / 'assets' / 'og.jpg', ROOT / 'og.jpg')
+
+T = {
+    'ru': {'menu': 'Меню', 'close': 'Закрыть', 'ok': 'Заявка отправлена. Менеджер свяжется с вами в течение рабочего дня.',
+           'err': 'Не удалось отправить. Позвоните нам или напишите в WhatsApp.', 'sending': 'Отправляем…',
+           'need': 'Заполните имя, телефон, тип объекта и отметьте согласие.'},
+    'ro': {'menu': 'Meniu', 'close': 'Închide', 'ok': 'Cererea a fost trimisă. Managerul vă va contacta în cursul zilei lucrătoare.',
+           'err': 'Nu s-a putut trimite. Sunați-ne sau scrieți pe WhatsApp.', 'sending': 'Se trimite…',
+           'need': 'Completați numele, telefonul, tipul obiectului și bifați acordul.'},
+}
+
+def fix_page(html, lang, path):
+    url = SITE + '/' + LANGS[lang] + path
+    other = 'ro' if lang == 'ru' else 'ru'
+    other_url = '/' + LANGS[other] + path
+    # head: charset first, drop the React bundle, hydration data and image preloads
+    html = re.sub(r'<meta charset="[^"]*">', '', html)
+    html = re.sub(r'<head>(?=<)', '<head><meta charset="utf-8">', html, count=1)
+    html = re.sub(r'<script type="module"[^>]*></script>', '', html)
+    html = re.sub(r'<link rel="modulepreload"[^>]*>', '', html)
+    html = re.sub(r'<script>window\.__(?:staticRouterHydrationData|VITE_REACT_SSG_HASH__)[^<]*</script>', '', html)
+    html = re.sub(r'<link rel="preload" as="image"[^>]*>', '', html)
+    html = re.sub(r'<link rel="stylesheet" crossorigin="" href="/assets/app-[^"]+\.css">', '<link rel="stylesheet" href="/assets/app.css"><style>@media(max-width:419px){header a.group>.leading-none{display:none}}</style>', html)
+    # structured data: the old site shipped a placeholder phone
+    html = html.replace('+37360000000', PHONE).replace('wa.me/37360000000', 'wa.me/' + PHONE[1:])
+    # images: WebP + srcset; hero stays eager, the rest lazy
+    seen = {'high': False}
+    def img(m):
+        tag = m.group(0); src = m.group(1)
+        if 'fetchpriority="high"' in tag:  # only the first (hero) image keeps high priority
+            if seen['high']:
+                tag = tag.replace('fetchpriority="high"', 'fetchpriority="auto"').replace('loading="eager"', 'loading="lazy"')
+            seen['high'] = True
+        if src not in images:
+            return tag
+        i = images[src]
+        tag = tag.replace(f'src="{src}"', f'src="{i["src"]}"' + (f' srcset="{i["srcset"]}" sizes="(max-width: 768px) 100vw, 1280px"' if i['srcset'] else ''))
+        if 'width=' not in tag and i['srcset']:
+            tag = tag.replace('<img ', f'<img width="{i["w"]}" height="{i["h"]}" ', 1)
+        if 'logo' in src and 'width=' not in tag:
+            tag = tag.replace('<img ', '<img width="40" height="40" ', 1)
+        if 'fetchpriority="high"' not in tag and 'loading=' not in tag and 'logo' not in src:
+            tag = tag.replace('<img ', '<img loading="lazy" decoding="async" ', 1)
+        return tag
+    html = re.sub(r'<img [^>]*src="(/assets/[^"]+)"[^>]*>', img, html)
+    first = re.search(r'<img [^>]*fetchpriority="high"[^>]*>', html)
+    if first:
+        ss = re.search(r'srcset="([^"]+)"', first.group(0))
+        if ss:
+            html = html.replace('</title>', f'</title><link rel="preload" as="image" type="image/webp" imagesrcset="{ss.group(1)}" imagesizes="100vw" fetchpriority="high">', 1)
+    html = html.replace('/assets/logo-mark-UDT4xpIU.png', images['/assets/logo-mark-UDT4xpIU.png']['src'])
+    # language switch: buttons -> links to the same page in the other language
+    def lang_btn(m):
+        code = m.group(2).lower()
+        href = '/' + LANGS[code] + path
+        attrs = re.sub(r'\s*aria-pressed="[^"]*"', '', m.group(1))
+        cur = ' aria-current="page"' if code == lang else ''
+        return f'<a{attrs} href="{href}" hreflang="{code}"{cur}>{m.group(2)}</a>'
+    html = re.sub(r'<button([^>]*aria-label="(?:Русский|Română)"[^>]*)>(RU|RO)</button>', lang_btn, html)
+    # forms -> Netlify Forms
+    n = {'i': 0}
+    def form(m):
+        n['i'] += 1
+        name = 'lead-quick' if 'mlf-consent' in m.group(0) else 'lead'
+        f = m.group(0)
+        f = re.sub(r'<form([^>]*?) novalidate=""', lambda x: f'<form{x.group(1)} name="{name}" method="POST" action="/{LANGS[lang]}thanks/" data-netlify="true" netlify-honeypot="company_website" data-lead-form', f, count=1)
+        f = f.replace('>', f'><input type="hidden" name="form-name" value="{name}"><input type="hidden" name="page" value="/{LANGS[lang]}{path}"><input type="hidden" name="lang" value="{lang}"><p hidden><label>Не заполнять <input name="company_website" tabindex="-1" autocomplete="off"></label></p>', 1)
+        f = re.sub(r'<input id="mlf-consent" type="checkbox"', '<input id="mlf-consent" name="consent" value="yes" type="checkbox" required', f)
+        f = re.sub(r'(<input id="lf-consent" name="consent" type="checkbox")', r'\1 value="yes" required', f)
+        f = re.sub(r'(<input id="lf-(?:name|phone)"[^>]*?)( value="")', r'\1 required\2', f)
+        return f
+    html = re.sub(r'<form\b.*?</form>', form, html, flags=re.S)
+    # small runtime: mobile menu + forms
+    html = html.replace('</body>', f'<script>window.LM={json.dumps(T[lang], ensure_ascii=False)};</script><script src="/assets/site.js" defer></script></body>', 1)
+    return html
+
+# ---------- pages ----------
+sitemap = []
+for lang, prefix in LANGS.items():
+    for src, path in PAGES.items():
+        fname = ('ro_' if lang == 'ro' else '') + src + '.html'
+        if src == 'home' and lang == 'ro':
+            fname = 'ro.html'
+        f = SRC / 'pages' / fname
+        if not f.exists():
+            print('missing', fname); continue
+        html = fix_page(f.read_text(encoding='utf-8'), lang, path)
+        out = ROOT / prefix / path / 'index.html'
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(html, encoding='utf-8')
+        if src != 'privacy':
+            sitemap.append((prefix + path, src))
+
+# thank-you pages (no-JS form fallback) and 404, built from the privacy page shell
+def shell(lang, title, body_html, noindex=True):
+    base = (ROOT / LANGS[lang] / 'privacy' / 'index.html').read_text(encoding='utf-8')
+    main = re.search(r'<main\b[^>]*>.*?</main>', base, re.S)
+    page = base[:main.start()] + f'<main class="container mx-auto px-5 md:px-8 py-24 md:py-32 min-h-[60vh]">{body_html}</main>' + base[main.end():]
+    page = re.sub(r'<title[^>]*>.*?</title>', f'<title>{title}</title>', page, flags=re.S)
+    page = re.sub(r'<link[^>]*rel="(?:canonical|alternate)"[^>]*>', '', page)
+    if noindex:
+        page = page.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">', 1)
+    return page
+
+for lang in LANGS:
+    ok = T[lang]['ok']
+    home = '/' + LANGS[lang]
+    thanks = ('Спасибо!' if lang == 'ru' else 'Mulțumim!')
+    back = ('На главную' if lang == 'ru' else 'Pagina principală')
+    body = f'<h1 class="font-display text-4xl md:text-6xl mb-6">{thanks}</h1><p class="text-lg text-muted-foreground max-w-xl mb-10">{ok}</p><a class="inline-flex items-center rounded-full bg-primary text-primary-foreground px-6 py-3 font-semibold" href="{home}">{back} →</a>'
+    out = ROOT / LANGS[lang] / 'thanks' / 'index.html'
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(shell(lang, 'LAND-MASTER — ' + thanks, body), encoding='utf-8')
+
+nf_ru = '<h1 class="font-display text-4xl md:text-6xl mb-6">Страница не найдена</h1><p class="text-lg text-muted-foreground max-w-xl mb-10">Возможно, адрес изменился. Выберите раздел или вернитесь на главную.</p><a class="inline-flex items-center rounded-full bg-primary text-primary-foreground px-6 py-3 font-semibold" href="/">На главную →</a>'
+(ROOT / '404.html').write_text(shell('ru', 'Страница не найдена — LAND-MASTER', nf_ru), encoding='utf-8')
+nf_ro = '<h1 class="font-display text-4xl md:text-6xl mb-6">Pagina nu a fost găsită</h1><p class="text-lg text-muted-foreground max-w-xl mb-10">Adresa s-a schimbat probabil. Alegeți o secțiune sau reveniți la pagina principală.</p><a class="inline-flex items-center rounded-full bg-primary text-primary-foreground px-6 py-3 font-semibold" href="/ro/">Pagina principală →</a>'
+(ROOT / 'ro' / '404.html').write_text(shell('ro', 'Pagina nu a fost găsită — LAND-MASTER', nf_ro), encoding='utf-8')
+
+# ---------- sitemap, robots ----------
+today = '2026-12-01'
+urls = []
+for p, src in sitemap:
+    urls.append(f'  <url><loc>{SITE}/{p}</loc><lastmod>{today}</lastmod></url>')
+(ROOT / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + '\n'.join(urls) + '\n</urlset>\n', encoding='utf-8')
+(ROOT / 'robots.txt').write_text(f'User-agent: *\nAllow: /\nDisallow: /thanks/\nDisallow: /ro/thanks/\n\nSitemap: {SITE}/sitemap.xml\n', encoding='utf-8')
+print('pages', len(sitemap), 'images', len(images))

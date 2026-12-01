@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /thanks/
+Disallow: /ro/thanks/
+
+Sitemap: https://landmaster.md/sitemap.xml
