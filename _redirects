@@ -1,7 +1,7 @@
 # www and the Netlify address -> main domain
 https://www.landmaster.md/*  https://landmaster.md/:splat  301!
 # old React-version scripts still cached in some browsers: reload once to get the new page
-/assets/*.js  /assets/legacy-reload.js  200
+/assets/*  /assets/legacy-reload.js  200
 # Romanian 404
 /ro/*  /ro/404.html  404
 /tools/*  /404.html  404
