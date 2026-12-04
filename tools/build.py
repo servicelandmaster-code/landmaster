@@ -30,7 +30,7 @@ LANGS = {'ru': '', 'ro': 'ro/'}
 # ---------- images: WebP in several widths ----------
 IMG_OUT = ROOT / 'assets' / 'img'
 IMG_OUT.mkdir(parents=True, exist_ok=True)
-WIDTHS = [640, 960, 1280, 1920]
+WIDTHS = [480, 640, 960, 1280, 1920]
 images = {}  # old /assets/name.jpg -> dict(srcset, src, w, h)
 for f in sorted((SRC / 'assets').glob('*')):
     if f.suffix.lower() not in ('.jpg', '.jpeg', '.png') or f.name.startswith(('favicon', 'apple-touch', 'og')):
@@ -113,6 +113,33 @@ def add_social(html, lang):
     html = html.replace('</head>', SOC_CSS + '</head>', 1)
     return html
 
+# fonts: self-hosted (assets/fonts/, variable WebFonts from Google Fonts), @font-face inlined in <head>,
+# so there is no render-blocking request to fonts.googleapis.com. Each subset loads only if the page uses it.
+FONT_CSS = (ROOT / 'assets' / 'fonts' / 'fonts.css').read_text(encoding='utf-8').replace('\n', '')
+FONT_PRELOAD = {  # the files the first screen needs: body (Manrope) and headings (Playfair Display)
+    'ru': ['manrope-cyrillic', 'playfairdisplay-cyrillic'],
+    'ro': ['manrope-latin', 'playfairdisplay-latin'],
+}
+def fonts_head(lang):
+    pre = ''.join(f'<link rel="preload" as="font" type="font/woff2" href="/assets/fonts/{n}.woff2" crossorigin>' for n in FONT_PRELOAD[lang])
+    return pre + f'<style>{FONT_CSS}</style>'
+
+# image slots (CSS px) for the srcset: the browser picks the smallest file that covers the slot.
+# Square photos in 4:5 cards are cropped by object-cover, so the needed width is the card height (1.25x width).
+def img_sizes(ctx):
+    tags = re.findall(r'<(?:div|a)\b[^>]*class="([^"]*)"', ctx)
+    par = tags[-1] if tags else ''
+    gp = tags[-2] if len(tags) > 1 else ''
+    if 'min-w-[85%]' in par:                 # mobile carousel card (hidden from md up)
+        return '100vw'
+    if 'aspect-[4/5]' in par:                # segment cards: 2 columns on mobile, 3 from md
+        return '(max-width: 767px) 63vw, (max-width: 1399px) 42vw, 540px'
+    if 'md:col-span-7' in gp:                # big tile in the desktop portfolio grid
+        return '(max-width: 1399px) 56vw, 770px'
+    if 'md:col-span-5' in gp:                # small tile in the desktop portfolio grid
+        return '(max-width: 1399px) 40vw, 550px'
+    return '(max-width: 768px) 100vw, 1280px'  # full-width section background
+
 # Google tag (Google Analytics 4) for landmaster.md
 GTAG = ('<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KNK3MQ4V"></script>'
         "<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());</script>")
@@ -128,7 +155,8 @@ def fix_page(html, lang, path):
     html = re.sub(r'<link rel="modulepreload"[^>]*>', '', html)
     html = re.sub(r'<script>window\.__(?:staticRouterHydrationData|VITE_REACT_SSG_HASH__)[^<]*</script>', '', html)
     html = re.sub(r'<link rel="preload" as="image"[^>]*>', '', html)
-    html = re.sub(r'<link rel="stylesheet" crossorigin="" href="/assets/app-[^"]+\.css">', '<link rel="stylesheet" href="/assets/app.css"><style>@media(max-width:419px){header a.group>.leading-none{display:none}}</style>', html)
+    html = re.sub(r'<link rel="(?:preconnect|preload|stylesheet)"[^>]*href="https://fonts\.(?:googleapis|gstatic)\.com[^"]*"[^>]*>\s*', '', html)
+    html = re.sub(r'<link rel="stylesheet" crossorigin="" href="/assets/app-[^"]+\.css">', fonts_head(lang) + '<link rel="stylesheet" href="/assets/app.css"><style>@media(max-width:419px){header a.group>.leading-none{display:none}}</style>', html)
     # structured data: the old site shipped a placeholder phone
     html = html.replace('+37360000000', PHONE).replace('wa.me/37360000000', 'wa.me/' + PHONE[1:])
     # address: the real workshop (matches the Google Business Profile)
@@ -153,7 +181,8 @@ def fix_page(html, lang, path):
         if src not in images:
             return tag
         i = images[src]
-        tag = tag.replace(f'src="{src}"', f'src="{i["src"]}"' + (f' srcset="{i["srcset"]}" sizes="(max-width: 768px) 100vw, 1280px"' if i['srcset'] else ''))
+        sizes = img_sizes(m.string[max(0, m.start() - 3000):m.start()])
+        tag = tag.replace(f'src="{src}"', f'src="{i["src"]}"' + (f' srcset="{i["srcset"]}" sizes="{sizes}"' if i['srcset'] else ''))
         if 'width=' not in tag and i['srcset']:
             tag = tag.replace('<img ', f'<img width="{i["w"]}" height="{i["h"]}" ', 1)
         if 'logo' in src and 'width=' not in tag:
@@ -285,6 +314,91 @@ for f in (ROOT / 'ro').rglob('index.html'):
         h = re.sub(r'(<li><a class="text-sm text-muted-foreground hover:text-primary transition-colors" href="/ro/projects/">[^<]*</a></li>)',
                    r'\1<li><a class="text-sm text-muted-foreground hover:text-primary transition-colors" href="/ro/mobilier-horeca-romania/">Mobilier pentru România</a></li>', h)
         f.write_text(h, encoding='utf-8')
+
+# ---------- CSS: inline only the rules each page uses (no render-blocking stylesheet request) ----------
+APP_CSS = (ROOT / 'assets' / 'app.css').read_text(encoding='utf-8')
+
+def css_blocks(css):
+    """Split CSS into top-level (prelude, body) pairs; body is None for statements like @charset."""
+    out, i, n = [], 0, len(css)
+    while i < n:
+        while i < n and css[i] in ' \t\r\n':
+            i += 1
+        if i >= n:
+            break
+        if css.startswith('/*', i):
+            i = css.index('*/', i) + 2; continue
+        j, q = i, None
+        while j < n and (q or css[j] not in '{;'):
+            if q:
+                if css[j] == '\\': j += 1
+                elif css[j] == q: q = None
+            elif css[j] in '"\'': q = css[j]
+            j += 1
+        if j >= n or css[j] == ';':
+            out.append((css[i:j].strip(), None)); i = j + 1; continue
+        depth, k, q = 1, j + 1, None
+        while depth:
+            c = css[k]
+            if q:
+                if c == '\\': k += 1
+                elif c == q: q = None
+            elif c in '"\'': q = c
+            elif c == '{': depth += 1
+            elif c == '}': depth -= 1
+            k += 1
+        out.append((css[i:j].strip(), css[j + 1:k - 1])); i = k
+    return out
+
+def split_selectors(sel):
+    parts, depth, cur = [], 0, ''
+    for c in sel:
+        if c in '([': depth += 1
+        elif c in ')]': depth -= 1
+        if c == ',' and depth == 0:
+            parts.append(cur); cur = ''
+        else:
+            cur += c
+    return parts + [cur]
+
+def sel_classes(sel):
+    sel = re.sub(r':not\((?:[^()]|\([^()]*\))*\)', '', sel)  # :not(.x) matches without .x
+    out = []
+    for m in re.finditer(r'\.((?:\\[0-9a-fA-F]{1,6} ?|\\.|[\w-])+)', sel):
+        out.append(re.sub(r'\\([0-9a-fA-F]{1,6}) ?|\\(.)', lambda x: chr(int(x.group(1), 16)) if x.group(1) else x.group(2), m.group(1)))
+    return out
+
+def prune_css(css, used):
+    keep = []
+    for pre, body in css_blocks(css):
+        if body is None:
+            keep.append(pre + ';')
+        elif pre.startswith(('@media', '@supports', '@layer')):
+            inner = prune_css(body, used)
+            if inner:
+                keep.append(pre + '{' + inner + '}')
+        elif pre.startswith('@'):
+            keep.append(pre + '{' + body + '}')       # @keyframes, @font-face, @property: keep
+        else:
+            sels = [x for x in split_selectors(pre) if all(c in used for c in sel_classes(x))]
+            if sels:
+                keep.append(','.join(x.strip() for x in sels) + '{' + body + '}')
+    return ''.join(keep)
+
+# classes that site.js adds at run time
+JS_CLASSES = set(re.findall(r"classList\.(?:toggle|add|remove)\('([^']+)'", (ROOT / 'assets' / 'site.js').read_text(encoding='utf-8')))
+LINK = '<link rel="stylesheet" href="/assets/app.css">'
+for f in sorted(ROOT.rglob('*.html')):
+    if 'tools' in f.relative_to(ROOT).parts:
+        continue
+    h = f.read_text(encoding='utf-8')
+    if LINK not in h:
+        continue
+    used = set(JS_CLASSES)
+    for v in re.findall(r'\bclass="([^"]*)"', h):
+        used.update(v.split())
+    h = h.replace(LINK, '<style>' + prune_css(APP_CSS, used) + '</style>', 1)
+    f.write_text(h, encoding='utf-8')
 
 # ---------- sitemap, robots ----------
 today = '2026-12-01'
