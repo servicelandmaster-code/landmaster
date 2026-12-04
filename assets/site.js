@@ -3,30 +3,38 @@
   var T = window.LM || {};
   var header = document.querySelector('header');
 
+  // Scroll handlers read window.scrollY only inside requestAnimationFrame, before any DOM writes,
+  // so reading it never forces a synchronous layout (Lighthouse "forced reflow").
+  var scrollFns = [], queued = false;
+  var runScroll = function () {
+    queued = false;
+    var y = window.scrollY; // one read for all handlers, then only writes
+    for (var i = 0; i < scrollFns.length; i++) scrollFns[i](y);
+  };
+  var schedule = function () { if (!queued) { queued = true; requestAnimationFrame(runScroll); } };
+  var onFrame = function (fn) { scrollFns.push(fn); schedule(); };
+  window.addEventListener('scroll', schedule, { passive: true });
+
   // Header: transparent over the hero, solid once the page scrolls
   if (header) {
-    var onScroll = function () {
-      var s = window.scrollY > 24;
+    onFrame(function (y) {
+      var s = y > 24;
       header.classList.toggle('bg-background/0', !s);
       header.classList.toggle('border-transparent', !s);
       header.classList.toggle('bg-background/90', s);
       header.classList.toggle('border-border/60', s);
-    };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
+    });
   }
 
   // Floating WhatsApp / call buttons appear after the first screen
   var fab = document.querySelector('div.fixed.bottom-3.pointer-events-none');
   if (fab) {
-    var onFab = function () {
-      var s = window.scrollY > 500;
+    onFrame(function (y) {
+      var s = y > 500;
       fab.style.opacity = s ? '1' : '';
       fab.style.transform = s ? 'none' : '';
       fab.style.pointerEvents = s ? 'auto' : '';
-    };
-    onFab();
-    window.addEventListener('scroll', onFab, { passive: true });
+    });
   }
 
   // Mobile menu built from the desktop navigation
