@@ -13,7 +13,7 @@ What changes compared with the old site:
 - charset first in <head>; real 404 page; robots.txt lets search and AI-search bots in.
 Run:  python3 tools/build.py
 """
-import json, re, shutil
+import hashlib, json, re, shutil
 from pathlib import Path
 from PIL import Image
 
@@ -26,6 +26,8 @@ PAGES = {  # source file -> output path
     'retail': 'retail/', 'kitchens': 'kitchens/', 'projects': 'projects/', 'privacy': 'privacy/',
 }
 LANGS = {'ru': '', 'ro': 'ro/'}
+# site.js is cached for a year: its URL carries a content hash so a change reaches visitors at once
+SITE_JS_V = hashlib.sha1((ROOT / 'assets' / 'site.js').read_bytes()).hexdigest()[:10]
 
 # ---------- images: WebP in several widths ----------
 IMG_OUT = ROOT / 'assets' / 'img'
@@ -140,9 +142,14 @@ def img_sizes(ctx):
         return '(max-width: 1399px) 40vw, 550px'
     return '(max-width: 768px) 100vw, 1280px'  # full-width section background
 
-# Google tag (Google Analytics 4) for landmaster.md
-GTAG = ('<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KNK3MQ4V"></script>'
-        "<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());</script>")
+# Google Tag Manager for landmaster.md. gtm.js (~80 KB, mostly unused on first paint) is loaded after the
+# visitor's first interaction, or 4 s after the page has loaded, so it stays off the critical path and does not
+# block the main thread during load. gtag() calls made earlier (site.js events) wait in dataLayer.
+GTAG = ("<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());"
+        "(function(){var d=0;function l(){if(d)return;d=1;dataLayer.push({'gtm.start':new Date().getTime(),event:'gtm.js'});"
+        "var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtm.js?id=GTM-KNK3MQ4V';"
+        "document.head.appendChild(s);}['pointerdown','keydown','touchstart','scroll'].forEach(function(e){"
+        "addEventListener(e,l,{once:true,passive:true});});addEventListener('load',function(){setTimeout(l,4000);});})();</script>")
 
 def fix_page(html, lang, path):
     url = SITE + '/' + LANGS[lang] + path
@@ -239,7 +246,7 @@ def fix_page(html, lang, path):
         return f
     html = re.sub(r'<form\b.*?</form>', form, html, flags=re.S)
     # small runtime: mobile menu + forms
-    html = html.replace('</body>', f'<script>window.LM={json.dumps(T[lang], ensure_ascii=False)};</script><script src="/assets/site.js" defer></script></body>', 1)
+    html = html.replace('</body>', f'<script>window.LM={json.dumps(T[lang], ensure_ascii=False)};</script><script src="/assets/site.js?v={SITE_JS_V}" defer></script></body>', 1)
     return html
 
 # ---------- pages ----------
