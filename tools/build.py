@@ -62,6 +62,10 @@ shutil.copy(SRC / 'app.css', ROOT / 'assets' / 'app.css')
 for f in ['favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png', 'favicon-96x96.png', 'apple-touch-icon.png']:
     if (SRC / 'assets' / f).exists():
         shutil.copy(SRC / 'assets' / f, ROOT / f)
+# logo for structured data (Google wants at least 112x112; favicon.png was 96px and never copied)
+_logo = Image.open(next((SRC / 'assets').glob('logo-mark-*.png'))).convert('RGB')
+_logo.thumbnail((512, 512)); _logo.save(ROOT / 'assets' / 'img' / 'logo-512.png', optimize=True)
+LOGO_URL = SITE + '/assets/img/logo-512.png'
 if (SRC / 'assets' / 'og.jpg').exists():
     shutil.copy(SRC / 'assets' / 'og.jpg', ROOT / 'og.jpg')
 
@@ -150,6 +154,33 @@ GTAG = ("<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer
         "var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtm.js?id=GTM-KNK3MQ4V';"
         "document.head.appendChild(s);}['pointerdown','keydown','touchstart','scroll'].forEach(function(e){"
         "addEventListener(e,l,{once:true,passive:true});});addEventListener('load',function(){setTimeout(l,4000);});})();</script>")
+
+FAQ_H2 = {'ru': 'Часто задаваемые вопросы', 'ro': 'Întrebări frecvente'}
+CRUMBS = {'ru': {'': 'Главная', 'horeca/': 'Мебель для HoReCa', 'hospitality/': 'Мебель для отелей', 'office/': 'Мебель для офисов',
+                 'retail/': 'Мебель для магазинов', 'kitchens/': 'Кухни на заказ', 'projects/': 'Проекты', 'privacy/': 'Политика конфиденциальности'},
+          'ro': {'': 'Acasă', 'horeca/': 'Mobilier HoReCa', 'hospitality/': 'Mobilier pentru hoteluri', 'office/': 'Mobilier pentru birouri',
+                 'retail/': 'Mobilier pentru magazine', 'kitchens/': 'Bucătării la comandă', 'projects/': 'Proiecte', 'privacy/': 'Politica de confidențialitate'}}
+
+def ld_json(data):
+    return '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False) + '</script>'
+
+def page_ld(html, lang, path):
+    """FAQPage from the visible FAQ block, BreadcrumbList for inner pages."""
+    out = ''
+    m = re.search(r'<h2[^>]*>' + FAQ_H2[lang] + r'[^<]*</h2>', html)
+    if m:
+        end = html.find('</section>', m.end())
+        qa = re.findall(r'<h3[^>]*>(.*?)</h3><p[^>]*>(.*?)</p>', html[m.end():end if end > 0 else None], re.S)
+        clean = lambda t: re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', '', t)).strip()
+        if qa:
+            out += ld_json({'@context': 'https://schema.org', '@type': 'FAQPage', 'mainEntity': [
+                {'@type': 'Question', 'name': clean(q), 'acceptedAnswer': {'@type': 'Answer', 'text': clean(a)}} for q, a in qa]})
+    if path:
+        home = SITE + '/' + LANGS[lang]
+        out += ld_json({'@context': 'https://schema.org', '@type': 'BreadcrumbList', 'itemListElement': [
+            {'@type': 'ListItem', 'position': 1, 'name': CRUMBS[lang][''], 'item': home},
+            {'@type': 'ListItem', 'position': 2, 'name': CRUMBS[lang][path], 'item': home + path}]})
+    return out
 
 def fix_page(html, lang, path):
     url = SITE + '/' + LANGS[lang] + path
@@ -245,6 +276,9 @@ def fix_page(html, lang, path):
         f = re.sub(r'(<input id="lf-(?:name|phone)"[^>]*?)( value="")', r'\1 required\2', f)
         return f
     html = re.sub(r'<form\b.*?</form>', form, html, flags=re.S)
+    # structured data: real logo, FAQ and breadcrumbs
+    html = html.replace('"logo": "https://landmaster.md/favicon.png"', f'"logo": "{LOGO_URL}"')
+    html = html.replace('</head>', page_ld(html, lang, path) + '</head>', 1)
     # small runtime: mobile menu + forms
     html = html.replace('</body>', f'<script>window.LM={json.dumps(T[lang], ensure_ascii=False)};</script><script src="/assets/site.js?v={SITE_JS_V}" defer></script></body>', 1)
     return html
@@ -273,6 +307,7 @@ def shell(lang, title, body_html, noindex=True):
     page = base[:main.start()] + f'<main class="container mx-auto px-5 md:px-8 py-24 md:py-32 min-h-[60vh]">{body_html}</main>' + base[main.end():]
     page = re.sub(r'<title[^>]*>.*?</title>', f'<title>{title}</title>', page, flags=re.S)
     page = re.sub(r'<link[^>]*rel="(?:canonical|alternate)"[^>]*>', '', page)
+    page = re.sub(r'<script type="application/ld\+json">\{"@context": "https://schema.org", "@type": "BreadcrumbList".*?</script>', '', page)
     if noindex:
         page = page.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">', 1)
     return page
