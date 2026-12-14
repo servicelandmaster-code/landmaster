@@ -201,6 +201,8 @@ def fix_page(html, lang, path):
     html = html.replace('"streetAddress": "str. Industrială, 25"', '"streetAddress": "str. Tineretii, 23A", "postalCode": "MD-2055"')
     html = html.replace('"addressLocality": "Chișinău"', '"addressLocality": "Vatra, Chișinău"')
     html = re.sub(r',\s*"geo": \{[^}]*\}', '', html)
+    # stage 02 (Google Maps): hours as on the site and the Google Business Profile link
+    html = html.replace('"areaServed": [', '"hasMap": "https://g.page/r/CXLk8r0YGBXrEBM",\n          "openingHoursSpecification": [{ "@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], "opens": "09:00", "closes": "18:00" }],\n          "areaServed": [', 1)
     html = html.replace('Chișinău+Industrială+25', 'LAND-MASTER+Tineretii+23A+Vatra+Chișinău')
     html = html.replace('Moldova, Chișinău, str. Industrială, 25', 'Moldova, Chișinău (Vatra), str. Tineretii, 23A')
     html = html.replace('Молдова, Кишинёв, ул. Индустриальная, 25', 'Молдова, Кишинёв (Ватра), ул. Тинеретий, 23A')
