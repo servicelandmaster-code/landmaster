@@ -161,6 +161,64 @@ CRUMBS = {'ru': {'': 'Главная', 'horeca/': 'Мебель для HoReCa', 
           'ro': {'': 'Acasă', 'horeca/': 'Mobilier HoReCa', 'hospitality/': 'Mobilier pentru hoteluri', 'office/': 'Mobilier pentru birouri',
                  'retail/': 'Mobilier pentru magazine', 'kitchens/': 'Bucătării la comandă', 'projects/': 'Proiecte', 'privacy/': 'Politica de confidențialitate'}}
 
+# stage 04 (keywords): title/description/headings aimed at the queries in the SEO plan's keyword table
+# (query first, city in the title, a call to action in the description). Applied over the captured pages.
+SEO_META = {
+    ('ru', ''): ('Мебель на заказ в Кишинёве для HoReCa и офисов · LAND-MASTER',
+                 'Мебель на заказ в Кишинёве для ресторанов, отелей, офисов, магазинов и кухонь. Собственный цех с 2012 года, 350+ объектов в Молдове и Румынии. Запросите расчёт.'),
+    ('ru', 'horeca/'): ('Мебель для ресторанов, кафе и баров на заказ · LAND-MASTER',
+                        'Мебель для ресторанов, кафе и баров на заказ в Кишинёве: барные стойки, диваны, столы, стулья. Свой цех, 350+ объектов в Молдове и Румынии. Монтаж под ключ.'),
+    ('ru', 'hospitality/'): ('Мебель для отелей и гостиниц на заказ в Кишинёве · LAND-MASTER',
+                             'Мебель для отелей и гостиниц на заказ: номера, лобби, ресепшн, рестораны отеля. Производство в Кишинёве, объекты в Молдове и Румынии. От mock-up номера до оснащения.'),
+    ('ru', 'office/'): ('Офисная мебель на заказ в Кишинёве · LAND-MASTER',
+                        'Офисная мебель на заказ: open-space, переговорные, ресепшн, рабочие места. Производство в Кишинёве, монтаж в нерабочее время. Запросите расчёт.'),
+    ('ru', 'retail/'): ('Торговое оборудование для магазинов на заказ · LAND-MASTER',
+                        'Торговое оборудование и мебель для магазинов, бутиков, ювелирных салонов и оптики на заказ. Производство в Кишинёве, roll-out по сети в Молдове и Румынии.'),
+    ('ru', 'kitchens/'): ('Кухни на заказ в Кишинёве, премиум-класс · LAND-MASTER',
+                          'Кухни на заказ в Кишинёве: ЛДСП E1, шпон, кварц, фурнитура Blum. Свой цех, 3D-проект, монтаж и установка техники. Молдова и Румыния. Запросите расчёт.'),
+    ('ru', 'projects/'): ('Портфолио мебели на заказ: 350+ объектов · LAND-MASTER',
+                          'Портфолио LAND-MASTER: 350+ объектов с 2012 года. Мебель на заказ для ресторанов, отелей, офисов, магазинов и кухни в Молдове и Румынии. Кейсы с цифрами.'),
+    ('ro', ''): ('Mobilă la comandă Chișinău: HoReCa și birouri · LAND-MASTER',
+                 'Mobilă la comandă în Chișinău pentru restaurante, hoteluri, birouri, magazine și bucătării. Atelier propriu din 2012, 350+ obiecte în Moldova și România. Cereți un calcul.'),
+    ('ro', 'horeca/'): ('Mobilier pentru restaurante și cafenele la comandă · LAND-MASTER',
+                        'Mobilier pentru restaurante, cafenele și baruri la comandă: baruri, canapele, mese, scaune. Atelier propriu în Chișinău, 350+ obiecte în Moldova și România.'),
+    ('ro', 'hospitality/'): ('Mobilier hotelier la comandă în Chișinău · LAND-MASTER',
+                             'Mobilier hotelier la comandă: camere, lobby, recepție, restaurantul hotelului. Producție în Chișinău, obiecte în Moldova și România. De la mock-up la dotare completă.'),
+    ('ro', 'office/'): ('Mobilier de birou la comandă în Chișinău · LAND-MASTER',
+                        'Mobilier de birou la comandă: open-space, săli de ședință, recepție, posturi de lucru. Producție în Chișinău, montaj în afara orelor de lucru. Cereți un calcul.'),
+    ('ro', 'retail/'): ('Mobilier comercial pentru magazine la comandă · LAND-MASTER',
+                        'Mobilier comercial pentru magazine, boutique-uri, showroom-uri, bijuterii și optică, la comandă. Producție în Chișinău, roll-out etapizat în Moldova și România.'),
+    ('ro', 'kitchens/'): ('Bucătării la comandă în Chișinău, premium · LAND-MASTER',
+                          'Bucătării la comandă în Chișinău: PAL E1, furnir, cuarț, feronerie Blum. Atelier propriu, proiect 3D, montaj și instalarea tehnicii. Moldova și România.'),
+    ('ro', 'projects/'): ('Portofoliu mobilă la comandă: 350+ obiecte · LAND-MASTER',
+                          'Portofoliul LAND-MASTER: 350+ obiecte din 2012. Mobilă la comandă pentru restaurante, hoteluri, birouri, magazine și bucătării în Moldova și România.'),
+}
+# visible headings: generic ones get the page's query
+SEO_HEADINGS = {
+    ('ru', ''): [('<span class="text-foreground">Коммерческая мебель</span>', '<span class="text-foreground">Мебель на заказ</span>')],
+    ('ro', ''): [('<span class="text-foreground">Mobilier comercial</span>', '<span class="text-foreground">Mobilă la comandă</span>')],
+    ('ru', 'horeca/'): [('>Кейсы в сегменте<', '>Кейсы: мебель для ресторанов, кафе и баров<')],
+    ('ru', 'office/'): [('>Кейсы в сегменте<', '>Кейсы: офисная мебель на заказ<')],
+    ('ru', 'retail/'): [('>Кейсы в сегменте<', '>Кейсы: торговое оборудование для магазинов<')],
+    ('ru', 'kitchens/'): [('>Кейсы в сегменте<', '>Кейсы: кухни на заказ<')],
+    ('ro', 'horeca/'): [('>Cazuri din segment<', '>Cazuri: mobilier pentru restaurante și cafenele<')],
+    ('ro', 'office/'): [('>Cazuri din segment<', '>Cazuri: mobilier de birou la comandă<')],
+    ('ro', 'retail/'): [('>Cazuri din segment<', '>Cazuri: mobilier comercial pentru magazine<')],
+    ('ro', 'kitchens/'): [('>Cazuri din segment<', '>Cazuri: bucătării la comandă<')],
+}
+
+def seo_meta(html, lang, path):
+    if (lang, path) in SEO_META:
+        title, desc = SEO_META[(lang, path)]
+        html = re.sub(r'(<title[^>]*>)[^<]*(</title>)', lambda m: m.group(1) + title + m.group(2), html, count=1)
+        for attr, val in [('name="description"', desc), ('property="og:description"', desc), ('name="twitter:description"', desc),
+                          ('property="og:title"', title), ('name="twitter:title"', title)]:
+            html = re.sub(r'(<meta[^>]*' + re.escape(attr) + r' content=")[^"]*(")', lambda m: m.group(1) + val + m.group(2), html, count=1)
+    for old, new in SEO_HEADINGS.get((lang, path), []):
+        assert old in html, (lang, path, old)
+        html = html.replace(old, new, 1)
+    return html
+
 def ld_json(data):
     return '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False) + '</script>'
 
@@ -183,6 +241,7 @@ def page_ld(html, lang, path):
     return out
 
 def fix_page(html, lang, path):
+    html = seo_meta(html, lang, path)
     url = SITE + '/' + LANGS[lang] + path
     other = 'ro' if lang == 'ru' else 'ru'
     other_url = '/' + LANGS[other] + path
